@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rekap Global Operasional — i-Operasional</title><link rel="stylesheet" href="app.css"></head>
+<body><div class="wrap">
+<header class="bar"><div><h1>Rekap Global Operasional</h1><div class="sub">Ringkasan semua pangkalan per bulan</div></div><a class="btn ghost" href="dashboard.html">Dashboard</a></header>
+
+<section class="card" style="margin-bottom:16px"><div class="row"><div class="grow"><label>Bulan</label><select id="m"></select></div><div class="grow"><label>Tahun</label><select id="y"></select></div>
+<div class="grow" style="flex:2 1 220px"><label>Cari pangkalan / PT</label><input id="q" placeholder="Ketik untuk menyaring…"></div></div>
+<div class="row" style="margin-top:14px"><button class="btn" id="go">Muat Rekap</button><button class="btn ok" id="exp">Download CSV</button></div></section>
+<div class="tablebox"><table><thead><tr><th>#</th><th>Nama Pangkalan</th><th>Nama PT</th><th class="num">Penerimaan</th><th class="num">Total Brimola</th><th class="num">Luar Brimola</th><th class="num">Bagi Hasil</th><th class="num">Sisa Refill</th><th class="num">Sisa Bagi Hasil</th></tr></thead>
+<tbody id="tb"><tr><td colspan="9" class="sub" style="text-align:center;padding:24px">Pilih bulan dan tahun, lalu klik Muat Rekap</td></tr></tbody>
+<tfoot><tr><td colspan="3">TOTAL</td><td class="num" id="t0">0</td><td class="num" id="t1">0</td><td class="num" id="t2">0</td><td class="num" id="t3">0</td><td class="num" id="t4">0</td><td class="num" id="t5">0</td></tr></tfoot></table></div></div><div id="spin"><i></i></div><div id="toast"></div>
+<script src="config.js"></script>
+<script>
+const MON=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const enc=encodeURIComponent, now=new Date();
+function fillMY(m,y,back=2,fwd=1){m.innerHTML=MON.map((n,i)=>`<option value="${i+1}"${i===now.getMonth()?' selected':''}>${n}</option>`).join('');
+ let h='';for(let k=now.getFullYear()-back;k<=now.getFullYear()+fwd;k++)h+=`<option${k===now.getFullYear()?' selected':''}>${k}</option>`;y.innerHTML=h;}
+function csv(name,head,rows){const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;const t='\ufeff'+[head,...rows].map(r=>r.map(q).join(',')).join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+
+if(requireLogin()){
+fillMY($('#m'),$('#y'),3,1);let rows=[];
+function render(){const q=$('#q').value.trim().toLowerCase(),T=[0,0,0,0,0,0];let h='',n=0;
+ rows.forEach(r=>{if(q&&!(r.nama_pangkalan+' '+r.nama_pt).toLowerCase().includes(q))return;n++;
+  const v=[+r.penerimaan||0,+r.total_brimola||0,+r.total_luar_brimola||0,+r.total_bagi_hasil||0,+r.sisa_refill||0,+r.sisa_bagi_hasil||0];v.forEach((x,i)=>T[i]+=x);
+  h+=`<tr><td>${n}</td><td>${esc(r.nama_pangkalan)}</td><td>${esc(r.nama_pt)}</td><td class="num">${v[0]}</td>${v.slice(1).map((x,i)=>`<td class="num${i>=3&&x>0?' neg':''}">${rupiah(x)}</td>`).join('')}</tr>`});
+ $('#tb').innerHTML=h||'<tr><td colspan="9" class="sub" style="text-align:center;padding:24px">Tidak ada data di periode ini</td></tr>';
+ T.forEach((x,i)=>$('#t'+i).textContent=i?rupiah(x):x);}
+async function load(){spin(true);$('#go').disabled=true;try{rows=(await apiGet('getRekapSemuaPangkalan',`&month=${$('#m').value}&year=${$('#y').value}`)).rows||[];render();}
+ catch(e){toast('Gagal: '+e.message)}finally{spin(false);$('#go').disabled=false}}
+$('#go').onclick=load;$('#q').oninput=debounce(render,200);
+$('#exp').onclick=()=>rows.length?csv(`rekap_pangkalan_${$('#y').value}_${$('#m').value}.csv`,['Nama Pangkalan','Nama PT','Penerimaan','Total Brimola','Luar Brimola','Bagi Hasil','Sisa Refill','Sisa Bagi Hasil'],rows.map(r=>[r.nama_pangkalan,r.nama_pt,r.penerimaan,r.total_brimola,r.total_luar_brimola,r.total_bagi_hasil,r.sisa_refill,r.sisa_bagi_hasil])):toast('Belum ada data');
+}
+</script></body></html>

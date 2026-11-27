@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dashboard — i-Operasional</title>
+<link rel="icon" type="image/png" href="pertamina-logoicon.png">
+<link rel="stylesheet" href="app.css">
+<style>
+.logo{height:44px;width:auto}
+.sec{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:22px 0 10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="bar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <img class="logo" src="pertamina-logoicon.png" alt="" onerror="this.remove()">
+      <div><h1>Dashboard</h1><div class="sub" id="ptName">-</div></div>
+    </div>
+    <button class="btn ghost" onclick="logout()">Keluar</button>
+  </header>
+
+  <div class="sec">Rekap &amp; Laporan</div>
+  <nav class="menu">
+    <a href="rekapoperasional.html"><span class="ic">📲</span>Rekap Operasional</a>
+    <a href="rekapkeseluruhan.html"><span class="ic">💾</span>Rekap Global Operasional</a>
+    <a href="Combowombo.html"><span class="ic">💻</span>Rekap SA Sim3lon, Jadwal Harian &amp; Pengiriman</a>
+  </nav>
+
+  <div class="sec">Data Master</div>
+  <nav class="menu">
+    <a href="brimola.html"><span class="ic">💸</span>Brimola Agen &amp; Pangkalan</a>
+    <a href="datakaryawan.html"><span class="ic">👥</span>Pos Pembayaran</a>
+    <a href="dbpangkalan.html"><span class="ic">💱</span>Data Pangkalan, Harga Refill &amp; Bagi Hasil</a>
+    <a href="https://i-shipping.pages.dev/masterdataishiping.html"><span class="ic">🔑</span>Master Data i-Shipping</a>
+    <a href="masterrekapdata.html"><span class="ic">🔑</span>Master Data Bukti TF Pangkalan</a>
+  </nav>
+
+  <div class="sec">Input</div>
+  <nav class="menu">
+    <a href="index.html"><span class="ic">📝</span>Form Bukti TF Pangkalan</a>
+  </nav>
+</div>
+<script src="config.js"></script>
+<script>
+  if (requireLogin()) $('#ptName').textContent = localStorage.getItem('nama_pt') || '-';
+</script>
+</body>
+</html>

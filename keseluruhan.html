@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Rekap Operasional</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  /* Striping tabel biar ringan */
+  #rekap-table tbody tr:nth-child(even){ background:#f9fafb; }
+  #rekap-table tbody tr:nth-child(odd){ background:#fff; }
+  #rekap-table th, #rekap-table td { white-space:nowrap; }
+  button:disabled { opacity: 0.6; cursor: not-allowed; }
+</style>
+</head>
+<body class="bg-blue-50 min-h-screen p-4 font-sans">
+<div class="max-w-5xl mx-auto">
+
+  <!-- Header -->
+  <header class="flex items-center justify-between mb-4 bg-blue-200 p-3 rounded-lg shadow">
+    <h1 class="text-xl font-bold text-blue-900">📊 Rekap Operasional</h1>
+    <div class="flex items-center gap-2">
+      <button onclick="goDashboard()" class="px-3 py-1 bg-blue-600 text-white text-sm rounded-lg shadow hover:bg-blue-700 transition-colors">🏠 Dashboard</button>
+      
+      <!-- Spinner -->
+      <div id="spinner" class="hidden fixed inset-0 bg-black bg-opacity-50 flex flex-col items-center justify-center z-[70]">
+        <svg class="animate-spin h-12 w-12 text-blue-400 mb-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
+        </svg>
+        <span id="spinner-text" class="text-white text-lg font-semibold">Memuat Data...</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Filter Section (Hanya untuk tombol kendali) -->
+  <section class="bg-white p-4 rounded-xl shadow mb-6">
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <!-- Tombol Trigger Pop Up -->
+      <div class="md:col-span-2">
+        <label class="block text-sm font-medium text-blue-900 mb-1">PT & Pangkalan</label>
+        <button onclick="openModal()" class="block w-full text-left rounded-md border-gray-300 p-2 border focus:ring focus:ring-blue-200 bg-white hover:bg-blue-50 transition-colors shadow-sm flex items-center justify-between">
+          <div class="truncate">
+            <span id="selected-pt-text" class="font-bold text-blue-700">Pilih PT</span> 
+            <span class="text-gray-400 mx-1">|</span>
+            <span id="selected-pangkalan-text" class="text-gray-600 text-sm">Semua Pangkalan</span>
+          </div>
+          <span class="text-blue-500 text-xs px-2 py-1 bg-blue-100 rounded">Ubah</span>
+        </button>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-blue-900 mb-1">Bulan</label>
+        <select id="select-month" class="block w-full rounded-md border-gray-300 p-2 border focus:ring focus:ring-blue-200 shadow-sm"></select>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-blue-900 mb-1">Tahun</label>
+        <select id="select-year" class="block w-full rounded-md border-gray-300 p-2 border focus:ring focus:ring-blue-200 shadow-sm"></select>
+      </div>
+    </div>
+
+    <!-- Aksi -->
+    <div class="mt-5 flex flex-wrap gap-2 relative border-t pt-4 border-gray-100">
+      <button id="btn-load" class="px-5 py-2 bg-blue-600 text-white rounded-lg shadow hover:bg-blue-700 transition-all font-medium">🔎 Tampilkan Rekap</button>
+      <button id="btn-export-xlsx" class="px-5 py-2 border border-blue-400 text-blue-700 rounded-lg shadow hover:bg-blue-50 transition-colors font-medium">📥 Export Excel</button>
+
+      <div class="relative inline-block text-left">
+        <button onclick="toggleMenu()" class="px-5 py-2 bg-green-600 text-white rounded-lg shadow hover:bg-green-700 transition-colors font-medium">📤 Bagikan & Cetak</button>
+        <div id="share-menu" class="hidden absolute left-0 mt-2 w-48 bg-white border rounded-lg shadow-lg z-[60] overflow-hidden">
+          <button onclick="shareRekapWA()" class="w-full text-left px-4 py-3 hover:bg-gray-100 border-b">📱 Kirim WhatsApp</button>
+          <button onclick="downloadPDF()" class="w-full text-left px-4 py-3 hover:bg-gray-100">📄 Download PDF</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================== -->
+  <!-- AREA LAPORAN (Yang Akan Ter-capture ke PDF/WA) -->
+  <!-- ============================================== -->
+  <section id="rekap-wrapper" class="bg-white p-6 rounded-xl shadow mb-10">
+    
+    <!-- Kop / Header Laporan -->
+    <div class="border-b-2 border-blue-200 pb-4 mb-5 text-center">
+      <h2 id="laporan-judul" class="text-2xl font-bold text-blue-900 uppercase">Rekap Operasional Pangkalan</h2>
+      <p id="laporan-periode" class="text-gray-600 font-medium mt-1">Periode: -</p>
+    </div>
+
+    <!-- Info Box -->
+    <div class="mb-6 grid grid-cols-2 md:grid-cols-6 gap-3 text-center">
+      <div class="bg-blue-50 border border-blue-100 p-3 rounded-lg">
+        <div class="text-xs text-gray-600">DO Dimiliki</div>
+        <div id="do-owned" class="text-lg font-bold text-blue-800">-</div>
+      </div>
+      <div class="bg-blue-50 border border-blue-100 p-3 rounded-lg">
+        <div class="text-xs text-gray-600">Harga Tabung</div>
+        <div id="price" class="text-lg font-bold text-blue-800">-</div>
+      </div>
+      <div class="bg-blue-50 border border-blue-100 p-3 rounded-lg">
+        <div class="text-xs text-gray-600">Harga Bagi Hasil</div>
+        <div id="harga-bagi-hasil" class="text-lg font-bold text-blue-800">-</div>
+      </div>
+      <div class="bg-blue-50 border border-blue-100 p-3 rounded-lg">
+        <div class="text-xs text-gray-600">Total Penerimaan</div>
+        <div id="total-penerimaan" class="text-lg font-bold text-blue-800">-</div>
+      </div>
+      <div class="bg-blue-50 border border-blue-100 p-3 rounded-lg">
+        <div class="text-xs text-gray-600">Tbg Kerjasama</div>
+        <div id="tabung-kerjasama" class="text-lg font-bold text-blue-800">-</div>
+      </div>
+      <div class="bg-blue-50 border border-blue-100 p-3 rounded-lg">
+        <div class="text-xs text-gray-600">Sisa Bagi Hasil</div>
+        <div id="sisa-bagi-hasil" class="text-lg font-bold text-blue-800">-</div>
+      </div>
+    </div>
+
+    <!-- Tabel Data -->
+    <div id="table-scroll-container" class="overflow-auto max-h-[60vh] border rounded-lg border-gray-300">
+      <table id="rekap-table" class="min-w-full relative">
+        <thead class="bg-blue-200 text-blue-900 font-bold sticky top-0 shadow z-10">
+          <tr>
+            <th class="px-3 py-2 border border-blue-300">Tanggal</th>
+            <th class="px-3 py-2 border border-blue-300">Laporan Driver</th>
+            <th class="px-3 py-2 border border-blue-300">Retur</th>
+            <th class="px-3 py-2 border border-blue-300">Dikirim</th>
+            <th class="px-3 py-2 border border-blue-300">SA Pangkalan</th>
+            <th class="px-3 py-2 border border-blue-300">Pengiriman</th>
+            <th class="px-3 py-2 border border-blue-300">Nominal Dibayar</th>
+            <th class="px-3 py-2 border border-blue-300">Brimola Oleh</th>
+            <th class="px-3 py-2 border border-blue-300">Bayar Brimola</th>
+            <th class="px-3 py-2 border border-blue-300">Bukti TF</th>
+            <th class="px-3 py-2 border border-blue-300">Bagi Hasil</th>
+            <th class="px-3 py-2 border border-blue-300 text-blue-900">Total Tbg</th>
+          </tr>
+        </thead>
+        <tbody id="rekap-body" class="bg-white">
+          <tr><td colspan="12" class="text-center py-8 text-gray-500">Pilih PT & Pangkalan, lalu klik Tampilkan Rekap.</td></tr>
+        </tbody>
+        <tfoot class="bg-blue-100 font-semibold sticky bottom-0 shadow-sm border-t-2 border-blue-300 z-10">
+          <tr>
+            <td colspan="5" class="px-3 py-2 text-right border border-blue-300">TOTAL</td>
+            <td id="total-pengiriman" class="px-3 py-2 border border-blue-300 text-right whitespace-nowrap">0</td>
+            <td class="border border-blue-300"></td><td class="border border-blue-300"></td><td class="border border-blue-300"></td><td class="border border-blue-300"></td>
+            <td id="total-bagi-hasil" class="px-3 py-2 border border-blue-300 text-right whitespace-nowrap">0</td>
+            <td id="grand-total" class="px-3 py-2 border border-blue-300 text-right whitespace-nowrap text-blue-800">0</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- ========================================== -->
+<!-- MODAL POP UP (PILIH PT & PANGKALAN)        -->
+<!-- ========================================== -->
+<div id="modal-pt-pangkalan" class="hidden fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-[60] p-4 transition-opacity">
+  <div class="bg-white w-full max-w-lg rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div class="bg-blue-600 text-white p-4 font-bold flex justify-between items-center">
+      <h2 class="text-lg">Pengaturan Filter</h2>
+      <button onclick="closeModal()" class="text-white hover:text-gray-200 text-2xl leading-none">&times;</button>
+    </div>
+    <div class="p-5 flex-1 overflow-auto">
+      <div class="mb-5">
+        <label class="block text-sm font-bold text-gray-700 mb-1">1. Pilih Nama PT</label>
+        <select id="select-pt" class="block w-full rounded-md border-gray-300 p-2 border focus:ring focus:ring-blue-200"></select>
+      </div>
+      <div>
+        <label class="block text-sm font-bold text-gray-700 mb-1">2. Pilih Nama Pangkalan</label>
+        <p class="text-xs text-gray-500 mb-2">Beri centang pada pangkalan yang ingin ditampilkan.</p>
+        
+        <!-- Wadah List Checkbox -->
+        <div id="pangkalan-checkbox-container" class="block w-full rounded-md border-gray-300 p-2 border focus:ring focus:ring-blue-200 max-h-56 overflow-y-auto bg-gray-50 shadow-inner">
+          <div class="text-center text-sm text-gray-500 py-4">Memuat pangkalan...</div>
+        </div>
+
+      </div>
+    </div>
+    <div class="p-4 bg-gray-100 border-t flex justify-end gap-2">
+      <button onclick="closeModal()" class="px-4 py-2 border border-gray-300 bg-white text-gray-700 rounded-lg hover:bg-gray-50 transition-colors font-medium">Batal</button>
+      <button onclick="applyModal()" class="px-4 py-2 bg-blue-600 text-white rounded-lg shadow hover:bg-blue-700 transition-colors font-medium">Terapkan Pilihan</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let namaPangkalan = '', bulanTahun='';
+
+// ==========================================
+// LOGIKA MODAL POP UP & CHECKBOX
+// ==========================================
+function openModal() { document.getElementById('modal-pt-pangkalan').classList.remove('hidden'); }
+function closeModal() { document.getElementById('modal-pt-pangkalan').classList.add('hidden'); }
+
+function toggleAllPangkalan(source) {
+  const checkboxes = document.querySelectorAll('input[name="pangkalan-item"]');
+  checkboxes.forEach(cb => cb.checked = source.checked);
+}
+
+function checkIndividual() {
+  const checkAll = document.getElementById('check-all-pangkalan');
+  const checkboxes = document.querySelectorAll('input[name="pangkalan-item"]');
+  const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+  if (checkAll) checkAll.checked = allChecked;
+}
+
+function getSelectedPangkalan(){
+  const checkAll = document.getElementById('check-all-pangkalan');
+  if (checkAll && checkAll.checked) return ['ALL'];
+  
+  const checkboxes = document.querySelectorAll('input[name="pangkalan-item"]:checked');
+  const vals = Array.from(checkboxes).map(cb => cb.value);
+  if (vals.length === 0) return ['ALL']; 
+  return vals;
+}
+
+function applyModal() {
+  const pt = document.getElementById('select-pt').value;
+  const pangkalans = getSelectedPangkalan();
+  
+  document.getElementById('selected-pt-text').textContent = pt || 'Pilih PT';
+  
+  if(pangkalans.length === 1 && pangkalans[0] === 'ALL'){
+    document.getElementById('selected-pangkalan-text').textContent = 'Semua Pangkalan';
+  } else if (pangkalans.length === 1) {
+    document.getElementById('selected-pangkalan-text').textContent = pangkalans[0];
+  } else {
+    document.getElementById('selected-pangkalan-text').textContent = pangkalans.length + ' Pangkalan Dipilih';
+  }
+  closeModal();
+}
+
+// ==========================================
+// UTILITIES & DATA FETCH
+// ==========================================
+document.addEventListener('click', function(event) {
+  const isClickInside = document.querySelector('.relative.inline-block').contains(event.target);
+  if (!isClickInside) {
+    document.getElementById("share-menu").classList.add("hidden");
+  }
+});
+
+function toggleMenu(){ document.getElementById("share-menu").classList.toggle("hidden"); }
+function goDashboard(){ window.location.href="dashboard.html"; }
+
+function formatRupiah(val){
+  if(val==null || val==='' || Number(val)===0) return '-';
+  const num = Number(val);
+  let text = 'Rp ' + num.toLocaleString('id-ID');
+  if(num < 0) return `<span class="text-red-600 font-semibold">${text}</span>`;
+  if(num > 0) return `<span class="text-green-600 font-semibold">${text}</span>`;
+  return '';
+}
+
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbyo30yRIjzBMBz-IhhBop3HnRYTjCVszJhm4PykXbevuOzOKAqZB6f3wFhW0JqosqW0Xw/exec';
+const SPINNER = document.getElementById('spinner');
+const btnLoad = document.getElementById('btn-load');
+
+function showSpinner(text = "Memuat Data..."){ 
+  document.getElementById('spinner-text').textContent = text;
+  SPINNER.classList.remove('hidden'); 
+  if(btnLoad) btnLoad.disabled = true;
+}
+function hideSpinner(){ 
+  SPINNER.classList.add('hidden'); 
+  if(btnLoad) btnLoad.disabled = false;
+}
+
+async function fetchJSON(url){
+  try{ 
+    showSpinner(); 
+    const res = await fetch(url); 
+    return await res.json(); 
+  }
+  catch(e){ 
+    console.error(e); 
+    alert('Gagal mengambil data dari Google Sheet'); 
+    return null; 
+  }
+  finally{ 
+    hideSpinner(); 
+  }
+}
+
+// Options Bulan & Tahun
+function makeMonthOptions(){
+  const sel = document.getElementById('select-month');
+  const months = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+  const now = new Date();
+  let html = '';
+  months.forEach((m,i)=>{ 
+    const selected = (i === now.getMonth()) ? 'selected' : '';
+    html += `<option value="${i+1}" ${selected}>${m}</option>`;
+  });
+  sel.innerHTML = html;
+}
+function makeYearOptions(){
+  const sel = document.getElementById('select-year');
+  const yearNow = new Date().getFullYear();
+  let html = '';
+  for(let y=yearNow-2;y<=yearNow+1;y++){ 
+    const selected = (y === yearNow) ? 'selected' : '';
+    html += `<option value="${y}" ${selected}>${y}</option>`;
+  }
+  sel.innerHTML = html;
+}
+
+async function loadPTs(){
+  const url = `${GAS_URL}?action=getPTs`; 
+  const data = await fetchJSON(url); 
+  if(!data) return;
+  const sel = document.getElementById('select-pt');
+  
+  let html = '';
+  data.forEach(pt=>{ html += `<option value="${pt}">${pt}</option>`; });
+  sel.innerHTML = html;
+  
+  if (data.length > 0) {
+    await loadPangkalanForPT(data[0]);
+  }
+  applyModal();
+}
+
+async function loadPangkalanForPT(pt){
+  const url = `${GAS_URL}?action=getPangkalan&pt=${encodeURIComponent(pt)}`;
+  const data = await fetchJSON(url); 
+  const container = document.getElementById('pangkalan-checkbox-container');
+  
+  // HAPUS atribut "checked" dari SINI
+  let html = `
+    <label class="flex items-center space-x-3 p-3 bg-white hover:bg-gray-100 cursor-pointer border-b border-gray-200 sticky top-0 rounded-t-md transition-colors shadow-sm">
+      <input type="checkbox" id="check-all-pangkalan" value="ALL" onchange="toggleAllPangkalan(this)" class="w-4 h-4 text-blue-600 rounded cursor-pointer">
+      <span class="font-bold text-blue-700 select-none">-- Pilih Semua Pangkalan --</span>
+    </label>
+  `;
+  
+  (data||[]).forEach(r=>{ 
+    const safeR = r.replace(/"/g, '&quot;');
+    // HAPUS atribut "checked" dari SINI JUGA
+    html += `
+      <label class="flex items-center space-x-3 p-2 bg-white hover:bg-gray-50 cursor-pointer border-b border-gray-100 transition-colors last:border-none">
+        <input type="checkbox" name="pangkalan-item" value="${safeR}" onchange="checkIndividual()" class="w-4 h-4 text-blue-600 rounded cursor-pointer">
+        <span class="text-gray-700 text-sm select-none">${safeR}</span>
+      </label>
+    `;
+  });
+  
+  container.innerHTML = html;
+}
+
+async function updateDOInfo(pt, pangkalanList){
+  const q = Array.isArray(pangkalanList) ? pangkalanList.join(',') : String(pangkalanList||'ALL');
+  const url = `${GAS_URL}?action=getDOInfo&pt=${encodeURIComponent(pt)}&pangkalan=${encodeURIComponent(q)}`;
+  const d = await fetchJSON(url);
+  if(!d) return;
+  document.getElementById('do-owned').textContent = d.do_owned ?? '-';
+  document.getElementById('price').innerHTML = d.harga_tabung ? formatRupiah(d.harga_tabung) : '-';
+  document.getElementById('harga-bagi-hasil').innerHTML = d.harga_bagi_hasil ? formatRupiah(d.harga_bagi_hasil) : '-';
+  document.getElementById('total-penerimaan').textContent = d.total_penerimaan ?? '-';
+}
+
+async function loadRekap(){
+  const pt = document.getElementById('select-pt').value;
+  const pangkalans = getSelectedPangkalan();
+  
+  // Update Teks Periode dan Judul Laporan di UI untuk PDF
+  const selectMonth = document.getElementById('select-month');
+  const bulanNama = selectMonth.options[selectMonth.selectedIndex].text;
+  const tahun = document.getElementById('select-year').value;
+  bulanTahun = `${bulanNama} ${tahun}`;
+
+  let laporanJudul = "PANGKALAN: SEMUA PANGKALAN";
+  if (!pangkalans.includes("ALL")) {
+    laporanJudul = `PANGKALAN: ${pangkalans.join(", ")}`;
+  }
+  document.getElementById('laporan-judul').textContent = laporanJudul;
+  document.getElementById('laporan-periode').textContent = `Periode: ${bulanTahun} | PT: ${pt}`;
+
+  // Logika Nama File Cerdas
+  if (pangkalans.includes('ALL')) {
+    namaPangkalan = 'Semua_Pangkalan';
+  } else if (pangkalans.length <= 2) {
+    namaPangkalan = pangkalans.join('_').replace(/\s+/g, '_');
+  } else {
+    namaPangkalan = `${pangkalans.length}_Pangkalan`;
+  }
+
+  const tbody = document.getElementById('rekap-body');
+  tbody.innerHTML = `<tr><td colspan="12" class="text-center py-8 text-blue-600 font-semibold animate-pulse">Menarik rekap operasional dari server...</td></tr>`;
+
+  await updateDOInfo(pt, pangkalans);
+
+  const monthVal = document.getElementById('select-month').value;
+  const url = `${GAS_URL}?action=getRekap&pt=${encodeURIComponent(pt)}&pangkalan=${encodeURIComponent(pangkalans.join(','))}&month=${monthVal}&year=${tahun}`;
+  const data = await fetchJSON(url);
+  if(!data) {
+    tbody.innerHTML = `<tr><td colspan="12" class="text-center py-4 text-red-500">Gagal mengambil data.</td></tr>`;
+    return;
+  }
+
+  const totals = renderTable(data.rows);
+  document.getElementById('total-penerimaan').textContent = data.total_penerimaan ?? '-';
+  document.getElementById('do-owned').textContent = data.do_owned ?? '-';
+  document.getElementById('price').innerHTML = data.harga_tabung ? formatRupiah(data.harga_tabung) : '-';
+  document.getElementById('harga-bagi-hasil').innerHTML = data.harga_bagi_hasil ? formatRupiah(data.harga_bagi_hasil) : '-';
+  
+  hitungTabungKerjasama({...data, totalBagiHasil: totals.totalBagiHasil});
+}
+
+function renderTable(rows){
+  const tbody = document.getElementById('rekap-body');
+  
+  if(!rows || rows.length === 0){
+    tbody.innerHTML = `<tr><td colspan="12" class="text-center py-6 text-gray-500">Tidak ada data operasional di periode ini.</td></tr>`;
+    document.getElementById('total-pengiriman').textContent = '0';
+    document.getElementById('total-bagi-hasil').textContent = '0';
+    document.getElementById('grand-total').textContent = '0';
+    return { totalPengiriman: 0, totalBagiHasil: 0, grandTotal: 0 };
+  }
+
+  let grandTotal = 0, totalPengiriman=0, totalBagiHasil=0;
+  let htmlRows = ''; 
+
+  rows.forEach(r => {
+    const bayarBrimola = Number(r.bayar_lewat_brimola) || 0;
+    const nominalHarusDibayar = Number(r.nominal_harus_dibayar) || 0;
+    const buktiTransfer = Number(r.bukti_transfer) || 0;
+    const pengiriman = Number(r.pengiriman) || 0;
+    const bagiHasil = Number(r.bagi_hasil) || 0;
+    
+    const totalTBG = bayarBrimola - nominalHarusDibayar + buktiTransfer;
+
+    grandTotal += totalTBG;
+    totalPengiriman += pengiriman;
+    totalBagiHasil += bagiHasil;
+
+    const brimolaStr = r.brimola_oleh || '';
+    const brimolaHTML = brimolaStr ? brimolaStr.split(';').map(s => s.trim()).filter(Boolean).join('<br>') : '';
+
+    htmlRows += `
+      <tr class="hover:bg-blue-50 transition-colors border-b border-gray-200">
+        <td class="px-3 py-2 text-sm">${r.tanggal || '-'}</td>
+        <td class="px-3 py-2 text-sm">${r.laporan_pengiriman || ''}</td>
+        <td class="px-3 py-2 text-sm">${r.retur || ''}</td>
+        <td class="px-3 py-2 text-sm">${r.dikirim || ''}</td>
+        <td class="px-3 py-2 text-sm">${r.master_sa || ''}</td>
+        <td class="px-3 py-2 text-sm text-right font-medium">${pengiriman}</td>
+        <td class="px-3 py-2 text-sm text-right">${formatRupiah(nominalHarusDibayar)}</td>
+        <td class="px-3 py-2 text-xs leading-snug">${brimolaHTML}</td>
+        <td class="px-3 py-2 text-sm text-right">${formatRupiah(bayarBrimola)}</td>
+        <td class="px-3 py-2 text-sm text-right">${formatRupiah(buktiTransfer)}</td>
+        <td class="px-3 py-2 text-sm text-right">${formatRupiah(bagiHasil)}</td>
+        <td class="px-3 py-2 text-sm text-right text-blue-600 font-bold">${formatRupiah(totalTBG)}</td>
+      </tr>
+    `;
+  });
+
+  tbody.innerHTML = htmlRows;
+
+  document.getElementById('total-pengiriman').textContent = totalPengiriman;
+  document.getElementById('total-bagi-hasil').innerHTML = formatRupiah(totalBagiHasil);
+  document.getElementById('grand-total').innerHTML = formatRupiah(grandTotal);
+
+  return { totalPengiriman, totalBagiHasil, grandTotal };
+}
+
+function hitungTabungKerjasama(data){
+  const tP = Number(data.total_penerimaan)||0;
+  const dO = Number(data.do_owned)||0;
+  const hrgBagi = Number(data.harga_bagi_hasil)||0;
+  const sudahBayar = Number(data.totalBagiHasil)||0;
+
+  const tabungKerjasama = (tP - dO);
+  const nominalBagiHasil = tabungKerjasama * hrgBagi;
+  const sisa = nominalBagiHasil - sudahBayar;
+
+  document.getElementById('tabung-kerjasama').textContent = tabungKerjasama + ' Tbg';
+  document.getElementById('sisa-bagi-hasil').innerHTML = formatRupiah(sisa);
+}
+
+window.addEventListener('DOMContentLoaded',()=>{
+  makeMonthOptions();
+  makeYearOptions();
+  loadPTs();
+  
+  document.getElementById('select-pt').addEventListener('change', e=> loadPangkalanForPT(e.target.value));
+  document.getElementById('btn-load').addEventListener('click', loadRekap);
+});
+
+// =====================================================
+// ==== FUNGSI EXPORT & KANVAS ANTI KEPOTONG ====
+// =====================================================
+
+async function loadLib(url){
+  if(!document.querySelector(`script[src="${url}"]`)){
+    return new Promise(resolve=>{
+      const s=document.createElement("script");
+      s.src=url; 
+      s.onload=resolve; 
+      document.body.appendChild(s);
+    });
+  }
+}
+
+async function getFullCanvas() {
+  await loadLib("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js");
+  
+  const wrapper = document.getElementById("rekap-wrapper");
+  const innerScroll = document.getElementById("table-scroll-container");
+  
+  const currentScrollX = window.scrollX;
+  const currentScrollY = window.scrollY;
+  window.scrollTo(0, 0);
+  
+  // Lepas scroll tabel
+  innerScroll.classList.remove("max-h-[60vh]", "overflow-auto");
+  const originalWidth = wrapper.style.width;
+  wrapper.style.width = "max-content"; 
+  
+  // Tambah margin saat capture agar tidak mepet edge
+  wrapper.style.padding = "40px";
+
+  await new Promise(r => setTimeout(r, 400));
+
+  const canvas = await html2canvas(wrapper, { 
+    scale: 2, 
+    useCORS: true,
+    backgroundColor: '#ffffff',
+    scrollY: 0,
+    scrollX: 0,
+    windowWidth: document.documentElement.scrollWidth,
+    windowHeight: document.documentElement.scrollHeight
+  });
+
+  // Kembalikan ke normal
+  innerScroll.classList.add("max-h-[60vh]", "overflow-auto");
+  wrapper.style.width = originalWidth;
+  wrapper.style.padding = "24px"; // Kembalikan p-6 Tailwind (1.5rem = 24px)
+  window.scrollTo(currentScrollX, currentScrollY);
+  
+  return canvas;
+}
+
+document.getElementById('btn-export-xlsx').addEventListener('click', async ()=>{
+  showSpinner("Membuat File Excel...");
+  try {
+    if(!window.XLSX){ await loadLib("https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"); }
+    const wb = XLSX.utils.book_new();
+    const table = document.getElementById('rekap-table');
+    const ws = XLSX.utils.table_to_sheet(table);
+    XLSX.utils.book_append_sheet(wb, ws, "Rekap");
+    XLSX.writeFile(wb, `Rekap_${namaPangkalan}_${bulanTahun.replace(/\s+/g, '_')}.xlsx`);
+  } catch (error) {
+    alert("Gagal Export Excel");
+  }
+  hideSpinner();
+});
+
+async function shareRekapWA(){
+  document.getElementById("share-menu").classList.add("hidden");
+  if(!namaPangkalan) { alert('Silakan Tampilkan Rekap Terlebih Dahulu!'); return; }
+
+  showSpinner("Menyiapkan Gambar Laporan...");
+  
+  try {
+    const canvas = await getFullCanvas();
+    const dataUrl = canvas.toDataURL("image/png");
+    const blob = await (await fetch(dataUrl)).blob();
+    const safeName = `Rekap_${namaPangkalan}_${bulanTahun.replace(/\s+/g, '_')}.png`;
+    const file = new File([blob], safeName, {type:"image/png"});
+    
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      await navigator.share({files:[file],title: safeName});
+    } else { 
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = safeName;
+      a.click();
+    }
+  } catch (error) {
+    alert("Gagal memproses gambar.");
+  }
+  
+  hideSpinner();
+}
+
+async function downloadPDF(){
+  document.getElementById("share-menu").classList.add("hidden");
+  if(!namaPangkalan) { alert('Silakan Tampilkan Rekap Terlebih Dahulu!'); return; }
+
+  showSpinner("Membuat File PDF...");
+  
+  try {
+    const canvas = await getFullCanvas();
+    await loadLib("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+    const { jsPDF } = window.jspdf;
+
+    const imgData = canvas.toDataURL("image/png");
+    const imgW_px = canvas.width;
+    const imgH_px = canvas.height;
+
+    const pdfW = 842; // A4 Landscape 
+    const margin = 20;
+    const contentW = pdfW - (margin * 2);
+    const contentH = (imgH_px * contentW) / imgW_px; 
+    
+    // Tinggi PDF menyesuaikan supaya tidak kepotong / mengecil
+    const pdfH = contentH + (margin * 2); 
+
+    const pdf = new jsPDF("l", "pt", [pdfW, Math.max(pdfH, 595)]); 
+    
+    // Judul & Info Box sekarang SUDAH ADA di dalam Gambar (Canvas), 
+    // Jadi kita tinggal tempel gambarnya penuh ke dalam PDF.
+    pdf.addImage(imgData, "PNG", margin, margin, contentW, contentH);
+    
+    const safeName = `Rekap_${namaPangkalan}_${bulanTahun.replace(/\s+/g, '_')}.pdf`;
+    pdf.save(safeName);
+  } catch (error) {
+    alert("Gagal memproses PDF.");
+  }
+  
+  hideSpinner();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>i-Operasional</title><link rel="stylesheet" href="app.css"></head>
+<body><div class="wrap" id="app"></div><div id="spin"><i></i></div><div id="toast"></div>
+<script src="config.js"></script><script src="crud.js"></script>
+<script>
+crudPage({ title: 'Data Pangkalan, Harga Refill & Bagi Hasil', sheet: 'db_pangkalan', read: 'db_pangkalan',
+  cols: [{ k: 'uraian', label: 'Nama Pangkalan', up: 1, req: 1 }, { k: 'pos', label: 'Nama PT', up: 1, req: 1 },
+    { k: 'doyangdimiliki', label: 'DO yang dimiliki', type: 'number' }, { k: 'hargarefill', label: 'Harga Refill', type: 'number', fmt: fmtRp },
+    { k: 'hargabagihasil', label: 'Harga Bagi Hasil', type: 'number', fmt: fmtRp }, { k: 'id_brimola', label: 'ID Brimola' },
+    { k: 'password', label: 'Password', mask: 1 }] });
+</script></body></html>

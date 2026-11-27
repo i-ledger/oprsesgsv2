@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Form Bukti TF Pangkalan — i-Operasional</title><link rel="stylesheet" href="app.css"></head>
+<body><div class="wrap">
+<header class="bar"><div><h1>Form Bukti TF Pangkalan</h1><div class="sub">Input pembayaran pangkalan</div></div><a class="btn ghost" href="dashboard.html">Dashboard</a></header>
+
+<form class="card narrow" id="f" style="margin:0 auto"><div class="grid">
+ <div><label>Keterangan Pembayaran</label><select id="nama" required></select></div>
+ <div><label>Nama Pangkalan</label><input list="dl" id="uraian" required autocomplete="off"><datalist id="dl"></datalist></div>
+ <div><label>Nama PT</label><input id="pos" readonly></div>
+ <div><label>Nominal Pembayaran</label><input id="nominal" inputmode="numeric" required placeholder="0"></div>
+ <div><label>Foto Nota *</label><div class="row"><label class="btn ghost" style="margin:0;cursor:pointer">Galeri<input type="file" accept="image/*" id="g1" hidden></label>
+  <label class="btn ghost" style="margin:0;cursor:pointer">Kamera<input type="file" accept="image/*" capture="environment" id="g2" hidden></label></div>
+  <img id="p1" hidden style="width:100%;max-height:240px;object-fit:cover;border-radius:10px;margin-top:8px"></div>
+ <div><label>Pembayaran</label><select id="bayar"><option>Transfer</option><option>Cash</option></select></div>
+ <div id="cashBox" hidden><label>Bukti Serah Terima Cash *</label><label class="btn ghost" style="margin:0;cursor:pointer">Pilih foto<input type="file" accept="image/*" id="g3" hidden></label>
+  <img id="p2" hidden style="width:100%;max-height:240px;object-fit:cover;border-radius:10px;margin-top:8px"></div>
+ <button class="btn" id="sv" type="submit">Kirim Transaksi</button></div></form></div><div id="spin"><i></i></div><div id="toast"></div>
+<script src="config.js"></script>
+<script>
+if(requireLogin()){
+const map={};let fNota=null,fBukti=null;
+
+apiGet('nama').then(a=>$('#nama').innerHTML=a.map(n=>`<option>${esc(n)}</option>`).join('')).catch(e=>toast(e.message));
+apiGet('pos').then(a=>{a.forEach(r=>map[r.uraian]=r.pos);$('#dl').innerHTML=a.map(r=>`<option value="${esc(r.uraian)}">`).join('')}).catch(e=>toast(e.message));
+$('#uraian').oninput=e=>$('#pos').value=map[e.target.value]||'';
+$('#bayar').onchange=e=>$('#cashBox').hidden=e.target.value!=='Cash';
+$('#nominal').oninput=e=>{const v=e.target.value.replace(/\D/g,'');e.target.value=v?Number(v).toLocaleString('id-ID'):''};
+const pick=(inp,img,set)=>inp.onchange=()=>{const f=inp.files[0];if(!f)return;set(f);img.src=URL.createObjectURL(f);img.hidden=false};
+pick($('#g1'),$('#p1'),f=>fNota=f);pick($('#g2'),$('#p1'),f=>fNota=f);pick($('#g3'),$('#p2'),f=>fBukti=f);
+// kompres foto di perangkat: upload jauh lebih cepat & hemat kuota
+async function shrink(file,max=1400,q=.75){const im=await createImageBitmap(file),s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');
+ c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q).split(',')[1];}
+$('#f').onsubmit=async e=>{e.preventDefault();
+ if(!fNota)return toast('Foto nota wajib diunggah');
+ const cash=$('#bayar').value==='Cash';if(cash&&!fBukti)return toast('Bukti cash wajib diunggah');
+ if(!$('#pos').value)return toast('Pilih nama pangkalan dari daftar');
+ $('#sv').disabled=true;spin(true);
+ try{const payload={nama:$('#nama').value,uraian:$('#uraian').value,pos:$('#pos').value,nominal:$('#nominal').value.replace(/\D/g,''),pembayaran:$('#bayar').value,
+   fotoNota:await shrink(fNota),fotoBukti:cash?await shrink(fBukti):''};
+  await apiPost('addTransaksi',{sheet:'Transaksi',payload});
+  $('#f').reset();fNota=fBukti=null;$('#p1').hidden=$('#p2').hidden=$('#cashBox').hidden=true;$('#pos').value='';toast('✅ Transaksi berhasil disimpan');
+ }catch(err){toast('Gagal: '+err.message)}finally{$('#sv').disabled=false;spin(false)}};
+}
+</script></body></html>

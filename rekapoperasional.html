@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rekap Operasional — i-Operasional</title><link rel="stylesheet" href="app.css"></head>
+<body><div class="wrap">
+<header class="bar"><div><h1>Rekap Operasional</h1><div class="sub">Rekap harian per PT dan pangkalan</div></div><a class="btn ghost" href="dashboard.html">Dashboard</a></header>
+
+<section class="card" style="margin-bottom:16px"><div class="grid g2">
+ <div><label>Nama PT</label><select id="pt"></select></div>
+ <div><label>Nama Pangkalan (Ctrl/Cmd untuk pilih banyak)</label><select id="pang" multiple size="5"></select></div>
+ <div><label>Bulan</label><select id="m"></select></div><div><label>Tahun</label><select id="y"></select></div></div>
+ <div class="grid g3" style="margin-top:14px">
+  <div class="stat"><span class="sub">DO dimiliki</span><b id="sDo">-</b></div><div class="stat"><span class="sub">Harga tabung</span><b id="sHt">-</b></div>
+  <div class="stat"><span class="sub">Harga bagi hasil</span><b id="sHb">-</b></div><div class="stat"><span class="sub">Penerimaan TBG bulan ini</span><b id="sPen">-</b></div>
+  <div class="stat"><span class="sub">Tabung kerjasama</span><b id="sTk">-</b></div><div class="stat"><span class="sub">Sisa bagi hasil</span><b id="sSisa">-</b></div></div>
+ <div class="row" style="margin-top:14px"><button class="btn" id="go">Tampilkan Rekap</button><button class="btn ghost" id="exp">Export CSV</button></div></section>
+<div class="tablebox"><table><thead><tr><th>Tanggal</th><th>Laporan Driver/Kernet</th><th>Retur</th><th>Dikirim Oleh</th><th>MASTER SA</th><th>Pengiriman</th>
+<th class="num">Harus Dibayar</th><th>Brimola Oleh</th><th class="num">Bayar via Brimola</th><th class="num">Bukti Transfer</th><th class="num">Bagi Hasil</th><th class="num">Total Pembayaran TBG</th></tr></thead>
+<tbody id="tb"><tr><td colspan="12" class="sub" style="text-align:center;padding:24px">Pilih filter lalu klik Tampilkan Rekap</td></tr></tbody>
+<tfoot><tr><td colspan="5" class="num">TOTAL</td><td id="tP">0</td><td></td><td></td><td></td><td></td><td class="num" id="tB">0</td><td class="num" id="tG">0</td></tr></tfoot></table></div></div><div id="spin"><i></i></div><div id="toast"></div>
+<script src="config.js"></script>
+<script>
+const MON=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const enc=encodeURIComponent, now=new Date();
+function fillMY(m,y,back=2,fwd=1){m.innerHTML=MON.map((n,i)=>`<option value="${i+1}"${i===now.getMonth()?' selected':''}>${n}</option>`).join('');
+ let h='';for(let k=now.getFullYear()-back;k<=now.getFullYear()+fwd;k++)h+=`<option${k===now.getFullYear()?' selected':''}>${k}</option>`;y.innerHTML=h;}
+function csv(name,head,rows){const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;const t='\ufeff'+[head,...rows].map(r=>r.map(q).join(',')).join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
+
+if(requireLogin()){
+const $pt=$('#pt'),$pg=$('#pang');let last=[];
+fillMY($('#m'),$('#y'));
+const sel=()=>{const v=[...$pg.selectedOptions].map(o=>o.value);return !v.length||v.includes('ALL')?'ALL':v.join(',')};
+const setS=d=>{$('#sDo').textContent=d.do_owned??'-';$('#sHt').textContent=d.harga_tabung?rupiah(d.harga_tabung):'-';$('#sHb').textContent=d.harga_bagi_hasil?rupiah(d.harga_bagi_hasil):'-';};
+async function onPT(){spin(true);try{const l=await apiGet('getPangkalan','&pt='+enc($pt.value));
+ $pg.innerHTML='<option value="ALL" selected>— Semua Pangkalan —</option>'+l.map(p=>`<option>${esc(p)}</option>`).join('');await info();}catch(e){toast(e.message)}finally{spin(false)}}
+async function info(){try{setS(await apiGet('getDOInfo','&pt='+enc($pt.value)+'&pangkalan='+enc(sel())));}catch(e){}}
+async function load(){spin(true);try{
+ const d=await apiGet('getRekap',`&pt=${enc($pt.value)}&pangkalan=${enc(sel())}&month=${$('#m').value}&year=${$('#y').value}`);last=d.rows;setS(d);
+ let tP=0,tB=0,tG=0;
+ $('#tb').innerHTML=d.rows.map(r=>{const g=(+r.bayar_lewat_brimola||0)-(+r.nominal_harus_dibayar||0)+(+r.bukti_transfer||0);tP+=+r.pengiriman||0;tB+=+r.bagi_hasil||0;tG+=g;
+  return `<tr><td>${esc(r.tanggal)}</td><td>${r.laporan_pengiriman}</td><td>${r.retur}</td><td>${esc(r.dikirim)}</td><td>${r.master_sa}</td><td>${r.pengiriman}</td><td class="num">${rupiah(r.nominal_harus_dibayar)}</td><td>${esc(r.brimola_oleh)}</td><td class="num">${rupiah(r.bayar_lewat_brimola)}</td><td class="num">${rupiah(r.bukti_transfer)}</td><td class="num">${rupiah(r.bagi_hasil)}</td><td class="num ${g<0?'neg':'pos'}"><b>${rupiah(g)}</b></td></tr>`}).join('');
+ $('#tP').textContent=tP;$('#tB').textContent=rupiah(tB);$('#tG').textContent=rupiah(tG);
+ const tk=(+d.total_penerimaan||0)-(+d.do_owned||0);
+ $('#sPen').textContent=d.total_penerimaan+' Tbg';$('#sTk').textContent=tk+' Tbg';
+ // sisa bagi hasil = kewajiban - yang sudah dibayar (sebelumnya salah dijumlah)
+ const s=tk*(+d.harga_bagi_hasil||0)-tB;$('#sSisa').textContent=rupiah(s);$('#sSisa').className=s>0?'neg':'pos';
+}catch(e){toast('Gagal: '+e.message)}finally{spin(false)}}
+$pt.onchange=onPT;$pg.onchange=debounce(info,300);$('#go').onclick=load;
+$('#exp').onclick=()=>last.length?csv('rekap.csv',['Tanggal','Laporan','Retur','Dikirim','MASTER_SA','Pengiriman','Harus Dibayar','Brimola Oleh','Via Brimola','Bukti Transfer','Bagi Hasil'],last.map(r=>[r.tanggal,r.laporan_pengiriman,r.retur,r.dikirim,r.master_sa,r.pengiriman,r.nominal_harus_dibayar,r.brimola_oleh,r.bayar_lewat_brimola,r.bukti_transfer,r.bagi_hasil])):toast('Belum ada data');
+(async()=>{spin(true);try{const l=await apiGet('getPTs');$pt.innerHTML=l.map(p=>`<option>${esc(p)}</option>`).join('');await onPT();}catch(e){toast(e.message)}finally{spin(false)}})();
+}
+</script></body></html>
