@@ -1,5 +1,5 @@
 // config.js — dipakai semua halaman
-const API_ENDPOINT = "https://script.google.com/macros/s/AKfycbywVGtmbPvFc71IEkmwScRsjQTCxrVAip7d3OJ7Q4f1lBDYDpohNqhRvh2BwVIddAMd/exec";
+const API_ENDPOINT = "https://script.google.com/macros/s/AKfycbxIh3GDGXAnatkGV4v1zqItW8k3wC4kDGizclOfbr7a3sET3FM1bBnWgm8A8kJ1qgMH/exec";
 
 const $ = (s, r = document) => r.querySelector(s);
 
