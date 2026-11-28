@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Rekap Operasional — i-Operasional</title><link rel="stylesheet" href="app.css"></head>
+<title>Rekap Operasional — i-Operasional</title><link rel="stylesheet" href="app.css"><style>.cap{position:fixed;left:-99999px;top:0;width:max-content;padding:24px;background:#fff;color:#111;--card:#fff;--ink:#111;--mut:#555;--line:#ddd;--soft:#f1f5f9;--pri:#1d4ed8}.cap th,.cap td{position:static!important}.cap .grid{grid-template-columns:repeat(6,minmax(130px,1fr))}</style></head>
 <body><div class="wrap">
 <header class="bar"><div><h1>Rekap Operasional</h1><div class="sub">Rekap harian per PT dan pangkalan</div></div><a class="btn ghost" href="dashboard.html">Dashboard</a></header>
 
@@ -12,7 +12,7 @@
   <div class="stat"><span class="sub">DO dimiliki</span><b id="sDo">-</b></div><div class="stat"><span class="sub">Harga tabung</span><b id="sHt">-</b></div>
   <div class="stat"><span class="sub">Harga bagi hasil</span><b id="sHb">-</b></div><div class="stat"><span class="sub">Penerimaan TBG bulan ini</span><b id="sPen">-</b></div>
   <div class="stat"><span class="sub">Tabung kerjasama</span><b id="sTk">-</b></div><div class="stat"><span class="sub">Sisa bagi hasil</span><b id="sSisa">-</b></div></div>
- <div class="row" style="margin-top:14px"><button class="btn" id="go">Tampilkan Rekap</button><button class="btn ghost" id="exp">Export CSV</button></div></section>
+ <div class="row" style="margin-top:14px"><button class="btn" id="go">Tampilkan Rekap</button><button class="btn ghost" id="exp">Export CSV</button><button class="btn ghost" id="xl">Export Excel</button><button class="btn ghost" id="wa">Bagikan (gambar)</button><button class="btn ghost" id="pdf">PDF</button></div></section>
 <div class="tablebox"><table><thead><tr><th>Tanggal</th><th>Laporan Driver/Kernet</th><th>Retur</th><th>Dikirim Oleh</th><th>MASTER SA</th><th>Pengiriman</th>
 <th class="num">Harus Dibayar</th><th>Brimola Oleh</th><th class="num">Bayar via Brimola</th><th class="num">Bukti Transfer</th><th class="num">Bagi Hasil</th><th class="num">Total Pembayaran TBG</th></tr></thead>
 <tbody id="tb"><tr><td colspan="12" class="sub" style="text-align:center;padding:24px">Pilih filter lalu klik Tampilkan Rekap</td></tr></tbody>
@@ -48,5 +48,37 @@ async function load(){spin(true);try{
 $pt.onchange=onPT;$pg.onchange=debounce(info,300);$('#go').onclick=load;
 $('#exp').onclick=()=>last.length?csv('rekap.csv',['Tanggal','Laporan','Retur','Dikirim','MASTER_SA','Pengiriman','Harus Dibayar','Brimola Oleh','Via Brimola','Bukti Transfer','Bagi Hasil'],last.map(r=>[r.tanggal,r.laporan_pengiriman,r.retur,r.dikirim,r.master_sa,r.pengiriman,r.nominal_harus_dibayar,r.brimola_oleh,r.bayar_lewat_brimola,r.bukti_transfer,r.bagi_hasil])):toast('Belum ada data');
 (async()=>{spin(true);try{const l=await apiGet('getPTs');$pt.innerHTML=l.map(p=>`<option>${esc(p)}</option>`).join('');await onPT();}catch(e){toast(e.message)}finally{spin(false)}})();
+const H2C='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',JSP='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',XL='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+const lib=src=>document.querySelector(`script[src="${src}"]`)?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('Gagal memuat library'));document.head.appendChild(s)});
+const label=()=>`${$pt.value} - ${sel()==='ALL'?'Semua Pangkalan':sel()} - ${MON[$('#m').value-1]} ${$('#y').value}`;
+const fname=ext=>`Rekap_${label().replace(/[^\w]+/g,'_')}.${ext}`;
+async function shot(){
+ if(!last.length) throw new Error('Tampilkan rekap terlebih dahulu');
+ await lib(H2C);
+ const d=document.createElement('div');d.className='cap';
+ d.innerHTML=`<h2 style="margin:0 0 4px">Rekap Operasional</h2><div style="margin-bottom:12px;color:#555">${esc(label())}</div>`;
+ d.appendChild($('.grid.g3').cloneNode(true));
+ const tw=document.createElement('div');tw.style.marginTop='12px';tw.appendChild($('#tb').closest('table').cloneNode(true));d.appendChild(tw);
+ document.body.appendChild(d);
+ try{return await html2canvas(d,{scale:2,backgroundColor:'#ffffff'})}finally{d.remove()}
+}
+const job=fn=>async()=>{spin(true);try{await fn()}catch(e){if(e.name!=='AbortError')toast(e.message)}finally{spin(false)}};
+$('#xl').onclick=job(async()=>{
+ if(!last.length) throw new Error('Belum ada data');
+ await lib(XL);
+ const aoa=[['Tanggal','Laporan','Retur','Dikirim','MASTER_SA','Pengiriman','Harus Dibayar','Brimola Oleh','Via Brimola','Bukti Transfer','Bagi Hasil','Total Pembayaran TBG'],
+  ...last.map(r=>[r.tanggal,r.laporan_pengiriman,r.retur,r.dikirim,r.master_sa,r.pengiriman,r.nominal_harus_dibayar,r.brimola_oleh,r.bayar_lewat_brimola,r.bukti_transfer,r.bagi_hasil,(+r.bayar_lewat_brimola||0)-(+r.nominal_harus_dibayar||0)+(+r.bukti_transfer||0)])];
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'Rekap');XLSX.writeFile(wb,fname('xlsx'));
+});
+$('#wa').onclick=job(async()=>{
+ const c=await shot(),blob=await new Promise(r=>c.toBlob(r,'image/png')),f=new File([blob],fname('png'),{type:'image/png'});
+ if(navigator.canShare&&navigator.canShare({files:[f]})) await navigator.share({files:[f],title:f.name});
+ else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+});
+$('#pdf').onclick=job(async()=>{
+ const c=await shot();await lib(JSP);const {jsPDF}=window.jspdf,W=842,m=20,cw=W-2*m,ch=c.height*cw/c.width;
+ const pdf=new jsPDF('l','pt',[W,Math.max(ch+2*m,595)]);pdf.addImage(c.toDataURL('image/png'),'PNG',m,m,cw,ch);pdf.save(fname('pdf'));
+});
+
 }
 </script></body></html>
