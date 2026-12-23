@@ -35,14 +35,46 @@ function toast(msg) {
 function logout() { localStorage.clear(); location.href = 'login.html'; }
 
 // Wajib login + auto logout saat tidak aktif (timer di-reset tiap aktivitas, bukan hitung mundur tetap)
-function requireLogin(idleMinutes = 30) {
-  if (localStorage.getItem('loggedIn') !== 'true' || !localStorage.getItem('token')) {
+// Wajib login + auto logout setelah 5 menit tidak aktif
+function requireLogin(idleMinutes = 5) {
+  const token = localStorage.getItem('token');
+  if (localStorage.getItem('loggedIn') !== 'true' || !token) {
     location.replace('login.html'); return false;
   }
-  let t;
-  const reset = () => { clearTimeout(t); t = setTimeout(logout, idleMinutes * 60 * 1000); };
-  ['click', 'keydown', 'touchstart', 'scroll'].forEach(ev => addEventListener(ev, reset, { passive: true }));
-  reset();
+
+  const KEY = 'last_activity';
+  const BATAS = idleMinutes * 60 * 1000;
+  const tanda = token.slice(-12); // agar catatan sesi lama tidak ikut terpakai
+  let selesai = false, terakhirTulis = 0;
+
+  const simpan = () => {
+    terakhirTulis = Date.now();
+    localStorage.setItem(KEY, tanda + '|' + terakhirTulis);
+  };
+
+  // true = sesi sudah berakhir
+  const cek = () => {
+    if (selesai) return true;
+    const [s, t] = (localStorage.getItem(KEY) || '').split('|');
+    const habis = s === tanda && Date.now() - Number(t) >= BATAS;
+    if (habis || !localStorage.getItem('token')) { selesai = true; logout(); }
+    return selesai;
+  };
+
+  if (cek()) return false; // sudah lewat batas saat halaman dibuka
+
+  const aktif = () => {
+    if (cek()) return;     // cek dulu, baru perpanjang
+    if (Date.now() - terakhirTulis >= 1000) simpan();
+  };
+
+  ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'scroll'].forEach(ev =>
+    addEventListener(ev, aktif, { capture: true, passive: true })
+  );
+  document.addEventListener('visibilitychange', cek);
+  addEventListener('pageshow', cek);
+  setInterval(cek, 5000);
+  simpan();
   return true;
 }
 
